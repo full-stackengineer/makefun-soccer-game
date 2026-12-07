@@ -46,10 +46,13 @@ function drawPitch(ctx) {
     ctx.beginPath();
     ctx.arc(px, cy, 62, side === 0 ? -0.93 : Math.PI - 0.93, side === 0 ? 0.93 : Math.PI + 0.93);
     ctx.stroke();
-    // Corner arcs.
+    // Corner arcs: a 90° quarter-circle inside the pitch at each corner.
     for (const cy2 of [PITCH.y, PITCH.y + PITCH.h]) {
+      const top = cy2 === PITCH.y;
+      const start = side === 0 ? (top ? 0 : -Math.PI / 2) : (top ? Math.PI / 2 : Math.PI);
+      const end = side === 0 ? (top ? Math.PI / 2 : 0) : (top ? Math.PI : Math.PI * 1.5);
       ctx.beginPath();
-      ctx.arc(x0, cy2, 14, side === 0 ? (cy2 === PITCH.y ? 0 : -Math.PI / 2) : (cy2 === PITCH.y ? Math.PI / 2 : Math.PI), side === 0 ? (cy2 === PITCH.y ? Math.PI / 2 : 0) : (cy2 === PITCH.y ? Math.PI : Math.PI / 2));
+      ctx.arc(x0, cy2, 14, start, end);
       ctx.stroke();
     }
   }
@@ -81,8 +84,8 @@ function drawGoal(ctx, team) {
   ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = 5;
   ctx.beginPath();
-  ctx.moveTo(team === 0 ? g.x : g.x, top);
-  ctx.lineTo(team === 0 ? g.x : g.x, top + GOAL.mouth);
+  ctx.moveTo(g.x, top);
+  ctx.lineTo(g.x, top + GOAL.mouth);
   ctx.stroke();
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
