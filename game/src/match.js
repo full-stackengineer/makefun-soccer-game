@@ -85,7 +85,8 @@ function placeFormation(state, kickoffTeam) {
   mf.y = c.y + 30;
   state.ball = makeBall(c.x, c.y);
   state.ball.owner = fw;
-  state.controlled = fw;
+  // Control always sits on a Blue outfield player, whoever kicks off.
+  state.controlled = state.players.find((p) => p.team === 0 && p.role === 'FW');
 }
 
 export function startMatch(state) {
@@ -129,8 +130,9 @@ function nearestOutfieldToBall(state, team) {
 
 function switchControl(state) {
   // Control follows the ball: whoever on the Blues is nearest to it, unless
-  // the current controlled player still has it.
-  if (state.ball.owner && state.ball.owner.team === 0) {
+  // the current controlled player still has it. The goalkeeper never takes
+  // control: they distribute and the nearest outfield player takes over.
+  if (state.ball.owner && state.ball.owner.team === 0 && state.ball.owner.role !== 'GK') {
     state.controlled = state.ball.owner;
     return;
   }
@@ -144,7 +146,7 @@ function doPass(state, from, target) {
   const lead = 0.35; // pass ahead of a moving teammate
   const tx = target.x + target.mx * target.speed * lead;
   const ty = target.y + target.my * target.speed * lead;
-  kick(b, tx, ty, BALL.passSpeed, 26);
+  kick(b, tx, ty, BALL.passSpeed, 26, from);
   b.trail = [];
   return true;
 }
@@ -166,7 +168,20 @@ function passTargetInDirection(state, from, dx, dy) {
       best = q;
     }
   }
-  return best || nearestOutfieldToBall(state, from.team);
+  if (best) return best;
+  // Fallback: the nearest teammate other than the passer — never the passer,
+  // who stands on the ball and would pass to themselves.
+  let fallback = null;
+  let fd = Infinity;
+  for (const q of state.players) {
+    if (q.team !== from.team || q === from) continue;
+    const d = dist(q.x, q.y, from.x, from.y);
+    if (d < fd) {
+      fd = d;
+      fallback = q;
+    }
+  }
+  return fallback;
 }
 
 function doShoot(state, from, power) {
@@ -175,33 +190,39 @@ function doShoot(state, from, power) {
   const aimY = goal.y + (Math.random() - 0.5) * (GOAL.mouth * 0.55);
   const speed = BALL.shotSpeed * (0.55 + power * 0.6);
   const rise = BALL.maxShotRise * power;
-  kick(b, goal.x, aimY, speed, rise);
+  kick(b, goal.x, aimY, speed, rise, from);
   b.trail = [];
   return true;
 }
 
 function doTackle(state, from) {
   // A tackle is a lunge: a short burst toward the ball with a cooldown.
-  // If it reaches the carrier, the ball pops loose.
+  // It does not always come off — a mistimed lunge whiffs and the tackler
+  // sails past, so a carrier who shields the ball can beat the press.
   const b = state.ball;
   const carrier = b.owner;
   if (!carrier || carrier.team === from.team) return false;
   if (dist(from.x, from.y, carrier.x, carrier.y) > 46) return false;
-  from.tackleCd = 1.0;
+  from.tackleCd = 1.4;
   from.flash = 0.18;
   const d = norm(carrier.x - from.x, carrier.y - from.y);
   from.mx = d.x;
   from.my = d.y;
   from.speed = SPEED.sprint * 1.25;
+  if (Math.random() > 0.65) return false; // whiff: the ball stays put
   b.owner = null;
-  kick(b, from.x + d.x * 60, from.y + d.y * 60, 260, 40);
+  kick(b, from.x + d.x * 60, from.y + d.y * 60, 260, 40, from);
+  // The tackled player may not catch the ball straight back either.
+  b.noTake = [from, carrier];
   return true;
 }
 
 function onGoal(state, scoringTeam, crowd, audio) {
   state.score[scoringTeam]++;
-  const scorer = state.ball.owner;
-  state.scorer = scorer;
+  state.scorer = null;
+  // The team that conceded kicks off: the scorer's ball had no owner when it
+  // crossed the line, so the kickoff team cannot be read off the ball.
+  state.nextKickoff = 1 - scoringTeam;
   state.phase = PHASES.GOAL;
   state.phaseT = GOAL_CELEBRATION_SECONDS;
   state.message = `GOAL! ${scoringTeam === 0 ? 'HARBOR BLUES' : 'EMBER REDS'} — ${state.score[0]} : ${state.score[1]}`;
@@ -257,7 +278,7 @@ export function updateMatch(state, input, audio, crowd, dt) {
     state.phaseT -= dt;
     if (state.phaseT <= 0) {
       audio.stopCheer();
-      toKickoff(state, state.score[0] + state.score[1] === 0 ? 0 : 1 - (state.scorer ? state.scorer.team : 0));
+      toKickoff(state, state.nextKickoff ?? 0);
     }
     return;
   }
@@ -343,10 +364,39 @@ export function updateMatch(state, input, audio, crowd, dt) {
   else if (result === 'goal-away') onGoal(state, 1, crowd, audio);
   else if (result === 'post') audio.post();
 
-  // Pickups: whoever reaches a loose ball first takes it.
+  // The save: a fast, low ball that reaches a keeper is parried back upfield
+  // instead of flying past them. Without this every shot on target scores.
+  if (!ball.owner && ball.z < 34) {
+    const sp = Math.hypot(ball.vx, ball.vy);
+    if (sp > 260) {
+      for (const gk of state.players) {
+        if (gk.role !== 'GK') continue;
+        if (dist(gk.x, gk.y, ball.x, ball.y) < 16) {
+          const dir = gk.team === 0 ? 1 : -1;
+          ball.vx = dir * (220 + Math.random() * 120);
+          ball.vy = (Math.random() - 0.5) * 260;
+          ball.vz = 70;
+          ball.trail = [];
+          ball.noTake = [gk];
+          ball.noTakeT = 0.35;
+          audio.bounce();
+          bumpExcitement(crowd, 0.15);
+          break;
+        }
+      }
+    }
+  }
+
+  // Pickups: whoever reaches a loose ball first takes it — except the player
+  // who just kicked it, until their no-take window runs out.
+  ball.noTakeT = Math.max(0, (ball.noTakeT || 0) - dt);
   if (!ball.owner && ball.z <= 16) {
     const takers = [...state.players].sort((a, b) => dist(a.x, a.y, ball.x, ball.y) - dist(b.x, b.y, ball.x, ball.y));
     for (const p of takers) {
+      if (ball.noTakeT > 0 && ball.noTake.includes(p)) continue;
+      // A keeper never catches a rocket: fast balls are parried by the save
+      // above, or they go in. Only a slow ball is caught clean.
+      if (p.role === 'GK' && Math.hypot(ball.vx, ball.vy) > 260) continue;
       if (canTakeBall(p, ball)) {
         ball.owner = p;
         ball.trail = [];
