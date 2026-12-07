@@ -86,12 +86,35 @@ export function decideAI(p, state, dt) {
   const act = { type: null };
 
   if (p.role === 'GK') {
-    // Stay on the goal line, shuffle with the ball, rush a close shot.
+    // A keeper who catches the ball distributes at once to the nearest
+    // outfield teammate: holding it would stall the game.
+    if (carrier === p) {
+      let best = null;
+      let bd = Infinity;
+      for (const q of state.players) {
+        if (q.team !== p.team || q.role === 'GK') continue;
+        const d = dist(q.x, q.y, p.x, p.y);
+        if (d < bd) {
+          bd = d;
+          best = q;
+        }
+      }
+      if (best) {
+        act.type = 'pass';
+        act.to = best;
+        return act;
+      }
+    }
+    // Stay on the goal line, shuffle with the ball, rush a close shot that is
+    // actually travelling toward this goal. The rush holds the line and
+    // shuffles to the ball's projected crossing point — a keeper who charged
+    // straight at the ball would meet every shot head-on and save them all.
     const gx = ownGoal.x + (p.team === 0 ? 26 : -26);
-    const gy = ownGoal.y + clamp(ball.y - ownGoal.y, -70, 70) * 0.7;
+    const gy = ownGoal.y + clamp(ball.y - ownGoal.y, -70, 70) * 0.45;
+    const towardsMe = p.team === 0 ? ball.vx < -50 : ball.vx > 50;
     const shotComing =
-      !carrier && dist(ball.x, ball.y, ownGoal.x, ownGoal.y) < 320 && Math.abs(ball.vx) > 200;
-    if (shotComing) moveToward(p, ball.x, ball.y, SPEED.gk * 1.35);
+      !carrier && towardsMe && dist(ball.x, ball.y, ownGoal.x, ownGoal.y) < 320 && Math.abs(ball.vx) > 200;
+    if (shotComing) moveToward(p, gx, gy, SPEED.gk * 1.25);
     else if (dist(p.x, p.y, gx, gy) > 8) moveToward(p, gx, gy, SPEED.gk);
     else stop(p);
     return act;
@@ -101,21 +124,24 @@ export function decideAI(p, state, dt) {
     // I have the ball: dribble at the goal, pass if a teammate is wide open
     // or a defender is on top of me, shoot when I am close and central.
     const dGoal = dist(p.x, p.y, goal.x, goal.y);
-    const central = Math.abs(p.y - goal.y) < 130;
+    const central = Math.abs(p.y - goal.y) < 140;
     const nearestOpp = nearestToBall(state.players, 1 - p.team, ball);
     const pressed = nearestOpp.player && nearestOpp.dist < 55;
-    if (dGoal < 250 && central && Math.random() < 0.06 + dt * 2) {
+    if (dGoal < 260 && central && Math.random() < dt * 0.9) {
       act.type = 'shoot';
       act.power = 0.55 + Math.random() * 0.45;
       return act;
     }
     const mate = openTeammate(p, state.players, ball);
-    if (mate && (pressed || Math.random() < dt * 0.35)) {
+    // Under pressure the ball moves on fast, before the tackle lands.
+    if (mate && (pressed ? Math.random() < dt * 6 : Math.random() < dt * 0.8)) {
       act.type = 'pass';
       act.to = mate;
       return act;
     }
-    moveToward(p, goal.x, goal.y + (Math.random() - 0.5) * 40, SPEED.dribble);
+    // In space, run at the goal; under pressure, dribble and shield.
+    const pace = nearestOpp.player && nearestOpp.dist > 90 ? SPEED.sprint : SPEED.dribble;
+    moveToward(p, goal.x, goal.y + (Math.random() - 0.5) * 40, pace);
     return act;
   }
 
