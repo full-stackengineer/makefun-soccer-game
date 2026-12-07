@@ -7,7 +7,7 @@ export const CANVAS_H = 800;
 
 // The pitch rect, inside the stands. Goals sit on its left and right edges.
 export const PITCH = { x: 110, y: 120, w: 1060, h: 560 };
-export const GOAL = { mouth: 150, depth: 34, barHeight: 26 };
+export const GOAL = { mouth: 150, depth: 34, barHeight: 40 };
 export const PLAYER_R = 14;
 export const BALL_R = 9;
 
@@ -29,7 +29,7 @@ export const SPEED = {
 export const BALL = {
   passSpeed: 540,
   shotSpeed: 820,
-  maxShotRise: 300, // vz of a full-power shot: the ball visibly climbs
+  maxShotRise: 170, // vz of a full-power shot: it climbs, then dips under the bar
   friction: 430, // ground deceleration, px/s^2
   airDrag: 0.12,
   gravity: 620, // pulls z back to the ground
