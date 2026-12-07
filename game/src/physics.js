@@ -35,16 +35,20 @@ export function norm(x, y) {
 
 /** A fresh ball at the centre spot, still. */
 export function makeBall(cx, cy) {
-  return { x: cx, y: cy, z: 0, vx: 0, vy: 0, vz: 0, owner: null, trail: [] };
+  return { x: cx, y: cy, z: 0, vx: 0, vy: 0, vz: 0, owner: null, trail: [], noTake: [], noTakeT: 0 };
 }
 
 /** Kick the ball toward a point: speed sets pace, rise sets how high it climbs. */
-export function kick(ball, tx, ty, speed, rise) {
+export function kick(ball, tx, ty, speed, rise, kicker = null) {
   const d = norm(tx - ball.x, ty - ball.y);
   ball.vx = d.x * speed;
   ball.vy = d.y * speed;
   ball.vz = rise;
   ball.owner = null;
+  // The kicker cannot catch their own kick straight back: a short window
+  // in which only someone else may take the ball.
+  ball.noTake = kicker ? [kicker] : [];
+  ball.noTakeT = 0.35;
 }
 
 /**
@@ -149,6 +153,11 @@ export function separatePlayers(players) {
         b.y += ny * push;
       }
     }
+  }
+  // Separation must not push anyone off the pitch.
+  for (const p of players) {
+    p.x = clamp(p.x, PITCH.x + PLAYER_R, PITCH.x + PITCH.w - PLAYER_R);
+    p.y = clamp(p.y, PITCH.y + PLAYER_R, PITCH.y + PITCH.h - PLAYER_R);
   }
 }
 
