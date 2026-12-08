@@ -9,7 +9,7 @@ export const CANVAS_H = 800;
 export const PITCH = { x: 110, y: 120, w: 1060, h: 560 };
 export const GOAL = { mouth: 184, depth: 56, barHeight: 40 };
 export const PLAYER_R = 20;
-export const BALL_R = 18;
+export const BALL_R = 20; // up from 18: the ball must stay findable at contact-sheet size
 
 // A 2:00 match: short enough to finish in a sitting, long enough for a comeback.
 export const MATCH_SECONDS = 120;
