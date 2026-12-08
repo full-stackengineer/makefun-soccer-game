@@ -61,7 +61,7 @@ export function stepBall(ball, dt) {
     // A dribbled ball rides just ahead of its owner's feet.
     const o = ball.owner;
     const d = norm(o.mx || 0, o.my || 0);
-    const ahead = 20;
+    const ahead = 32; // clear of the carrier's feet now players/ball are bigger
     ball.x = o.x + d.x * ahead;
     ball.y = o.y + d.y * ahead;
     ball.z = 0;
