@@ -7,9 +7,9 @@ export const CANVAS_H = 800;
 
 // The pitch rect, inside the stands. Goals sit on its left and right edges.
 export const PITCH = { x: 110, y: 120, w: 1060, h: 560 };
-export const GOAL = { mouth: 150, depth: 34, barHeight: 40 };
-export const PLAYER_R = 17;
-export const BALL_R = 13;
+export const GOAL = { mouth: 170, depth: 42, barHeight: 40 };
+export const PLAYER_R = 20;
+export const BALL_R = 16;
 
 // A 2:00 match: short enough to finish in a sitting, long enough for a comeback.
 export const MATCH_SECONDS = 120;
@@ -50,6 +50,7 @@ export const TEAMS = [
     socks: '#dfe9ff',
     trim: '#ffffff',
     light: '#8ab8ff', // readable on the dark scoreboard
+    gkShirt: '#f7c948', // keeper kit: gold, distinct from both outfield shirts
   },
   {
     key: 'away',
@@ -60,6 +61,7 @@ export const TEAMS = [
     socks: '#ffe3de',
     trim: '#ffffff',
     light: '#ff9d8f', // readable on the dark scoreboard
+    gkShirt: '#2ec4b6', // keeper kit: teal, distinct from both outfield shirts
   },
 ];
 
