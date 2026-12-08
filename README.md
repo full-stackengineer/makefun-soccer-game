@@ -27,6 +27,8 @@ step, no files outside `game/`.
 
 - Players are little figures with shirts, shorts, heads and running feet —
   not dots — and the two keepers wear distinct gold and teal keeper kits.
+  Both goals are deep, red-and-white striped and netted, and the ball is
+  big with a gold halo, so pitch, goals, teams and ball all read at a glance.
   A shot on goal can no longer be caught clean out of the air by a defender
   standing in the lane: fast balls belong to the kicking team until they slow.
 - A full match: kickoff, a 2:00 clock counting down, goals, a full-time
