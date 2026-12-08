@@ -57,6 +57,7 @@ export function makeMatch() {
     message: '',
     messageT: 0,
     shotPower: 0, // charge shown while Space is held
+    stats: { shots: [0, 0], possession: [0, 0] }, // live match stats for the scoreboard
     demo: false, // frozen showcase state for screenshots
     started: false,
   };
@@ -96,6 +97,7 @@ export function startMatch(state) {
   state.clock = MATCH_SECONDS;
   state.scorer = null;
   state.message = '';
+  state.stats = { shots: [0, 0], possession: [0, 0] };
   placeFormation(state, 0);
   state.phase = PHASES.KICKOFF;
   state.phaseT = KICKOFF_SECONDS;
@@ -189,6 +191,7 @@ function passTargetInDirection(state, from, dx, dy) {
 function doShoot(state, from, power) {
   const goal = attackGoal(from.team);
   const b = state.ball;
+  state.stats.shots[from.team]++; // every shot on goal counts, scored or saved
   const aimY = goal.y + (Math.random() - 0.5) * (GOAL.mouth * 0.55);
   const speed = BALL.shotSpeed * (0.55 + power * 0.6);
   const rise = BALL.maxShotRise * power;
@@ -412,6 +415,9 @@ export function updateMatch(state, input, audio, crowd, dt) {
     }
   }
 
+  // Possession: whoever holds the ball owns the clock.
+  if (ball.owner) state.stats.possession[ball.owner.team] += dt;
+
   switchControl(state);
 }
 
@@ -421,6 +427,16 @@ export function clockText(state) {
   const m = Math.floor(t / 60);
   const s = t % 60;
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+/** Live match stats line for the scoreboard and the full-time banner. */
+export function statsText(state) {
+  const s = state.stats;
+  const shots = `SHOTS ${s.shots[0]} – ${s.shots[1]}`;
+  const total = s.possession[0] + s.possession[1];
+  if (total < 1) return shots; // nothing held yet: possession has no meaning
+  const p0 = Math.round((s.possession[0] / total) * 100);
+  return `${shots}  ·  POSSESSION ${p0}% – ${100 - p0}%`;
 }
 
 // ---- Showcase states: deterministic setups for the screenshots. ----
@@ -494,6 +510,10 @@ export function setupShot(state, shot, crowd) {
     carrier.stamina = 64;
     state.phase = PHASES.PLAY;
     state.message = '';
+    // Staged stats so the scoreboard's stats row reads in this screenshot,
+    // and a half-charged shot so the SHOT POWER meter shows too.
+    state.stats = { shots: [3, 1], possession: [48, 32] };
+    state.shotPower = 0.55;
     setExcitement(crowd, 0.45);
   } else if (shot === 'goal') {
     state.score = [2, 1];
@@ -528,6 +548,7 @@ export function setupShot(state, shot, crowd) {
     state.phaseT = GOAL_CELEBRATION_SECONDS;
     state.message = 'GOAL! HARBOR BLUES — 2 : 1';
     state.messageT = 999;
+    state.stats = { shots: [5, 3], possession: [58, 42] };
     setExcitement(crowd, 1);
     launchConfetti(crowd);
   } else if (shot === 'fulltime') {
@@ -551,6 +572,7 @@ export function setupShot(state, shot, crowd) {
     state.phase = PHASES.FULLTIME;
     state.message = fullTimeText(state);
     state.messageT = 999;
+    state.stats = { shots: [7, 4], possession: [70, 50] };
     setExcitement(crowd, 0.8);
   }
 }
