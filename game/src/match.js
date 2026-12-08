@@ -455,33 +455,40 @@ export function setupShot(state, shot, crowd) {
     state.score = [1, 0];
     state.clock = 72; // 01:12 left
     // An attack in full flow: the Blues' No. 8 drives at the Ember goal with
-    // a pass fizzing ahead to the No. 10, a Red chasing back.
+    // a pass fizzing ahead to the No. 10, a Red chasing back. Tightened
+    // toward the goal so the ball, the pass and the keeper all read in one
+    // glance at thumbnail size.
     scatterForShot(state, [
       [0, 0, 0.05, 0.5],
       [0, 1, 0.3, 0.25],
       [0, 2, 0.45, 0.7],
-      [0, 3, 0.6, 0.42],
-      [0, 4, 0.8, 0.52],
+      [0, 3, 0.62, 0.42],
+      [0, 4, 0.84, 0.5],
       [1, 0, 0.95, 0.5],
-      [1, 1, 0.72, 0.3],
-      [1, 2, 0.66, 0.66],
-      [1, 3, 0.52, 0.58],
+      [1, 1, 0.74, 0.3],
+      [1, 2, 0.68, 0.68],
+      [1, 3, 0.56, 0.54],
       [1, 4, 0.38, 0.5],
     ]);
     const carrier = state.players.find((p) => p.team === 0 && p.slot === 3);
     carrier.mx = 1;
     carrier.my = 0.1;
     carrier.speed = SPEED.sprint;
+    const target = state.players.find((p) => p.team === 0 && p.slot === 4);
+    target.mx = 1;
+    target.my = 0;
+    target.speed = SPEED.sprint;
     // Ball fizzing ahead of the carrier toward the No. 10, with a long trail.
-    state.ball = makeBall(carrier.x + 90, carrier.y - 6);
+    state.ball = makeBall(carrier.x + 120, carrier.y - 6);
     state.ball.vx = 560;
     state.ball.vy = -40;
     state.ball.trail = [
-      { x: carrier.x - 30, y: carrier.y + 6 },
-      { x: carrier.x + 6, y: carrier.y + 2 },
-      { x: carrier.x + 30, y: carrier.y - 2 },
-      { x: carrier.x + 54, y: carrier.y - 4 },
-      { x: carrier.x + 72, y: carrier.y - 5 },
+      { x: carrier.x - 40, y: carrier.y + 8 },
+      { x: carrier.x, y: carrier.y + 4 },
+      { x: carrier.x + 40, y: carrier.y },
+      { x: carrier.x + 70, y: carrier.y - 3 },
+      { x: carrier.x + 96, y: carrier.y - 5 },
+      { x: carrier.x + 110, y: carrier.y - 6 },
     ];
     state.controlled = carrier;
     carrier.stamina = 64;
@@ -505,7 +512,9 @@ export function setupShot(state, shot, crowd) {
     ]);
     const scorer = state.players.find((p) => p.team === 0 && p.slot === 4);
     // Ball bulging the net just past the goal line, inside the striped frame.
-    state.ball = makeBall(PITCH.x + PITCH.w + 20, c.y + 6);
+    // Deep in the net (net is 56px deep now) so it reads as a goal, not a
+    // ball sitting on the line.
+    state.ball = makeBall(PITCH.x + PITCH.w + 34, c.y + 6);
     state.ball.trail = [
       { x: PITCH.x + PITCH.w - 260, y: c.y - 40 },
       { x: PITCH.x + PITCH.w - 180, y: c.y - 22 },
