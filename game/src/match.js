@@ -373,7 +373,7 @@ export function updateMatch(state, input, audio, crowd, dt) {
     if (sp > 260) {
       for (const gk of state.players) {
         if (gk.role !== 'GK') continue;
-        if (dist(gk.x, gk.y, ball.x, ball.y) < 16) {
+        if (dist(gk.x, gk.y, ball.x, ball.y) < 22) {
           const dir = gk.team === 0 ? 1 : -1;
           ball.vx = dir * (220 + Math.random() * 120);
           ball.vy = (Math.random() - 0.5) * 260;
@@ -390,12 +390,17 @@ export function updateMatch(state, input, audio, crowd, dt) {
   }
 
   // Pickups: whoever reaches a loose ball first takes it — except the player
-  // who just kicked it, until their no-take window runs out.
+  // who just kicked it, until their no-take window runs out. A fast ball
+  // (a pass or a shot) can only be taken clean by the kicking team: an
+  // opponent standing in the lane cannot catch a rocket, or no shot on goal
+  // would ever reach the keeper. Once the ball slows, anyone may take it.
   ball.noTakeT = Math.max(0, (ball.noTakeT || 0) - dt);
   if (!ball.owner && ball.z <= 16) {
+    const sp = Math.hypot(ball.vx, ball.vy);
     const takers = [...state.players].sort((a, b) => dist(a.x, a.y, ball.x, ball.y) - dist(b.x, b.y, ball.x, ball.y));
     for (const p of takers) {
       if (ball.noTakeT > 0 && ball.noTake.includes(p)) continue;
+      if (sp > 260 && ball.lastKickTeam !== null && p.team !== ball.lastKickTeam) continue;
       // A keeper never catches a rocket: fast balls are parried by the save
       // above, or they go in. Only a slow ball is caught clean.
       if (p.role === 'GK' && Math.hypot(ball.vx, ball.vy) > 260) continue;
@@ -449,28 +454,34 @@ export function setupShot(state, shot, crowd) {
   } else if (shot === 'play') {
     state.score = [1, 0];
     state.clock = 72; // 01:12 left
+    // An attack in full flow: the Blues' No. 8 drives at the Ember goal with
+    // a pass fizzing ahead to the No. 10, a Red chasing back.
     scatterForShot(state, [
       [0, 0, 0.05, 0.5],
       [0, 1, 0.3, 0.25],
       [0, 2, 0.45, 0.7],
-      [0, 3, 0.55, 0.35],
-      [0, 4, 0.68, 0.55],
+      [0, 3, 0.6, 0.42],
+      [0, 4, 0.8, 0.52],
       [1, 0, 0.95, 0.5],
       [1, 1, 0.72, 0.3],
-      [1, 2, 0.6, 0.65],
-      [1, 3, 0.5, 0.45],
+      [1, 2, 0.66, 0.66],
+      [1, 3, 0.52, 0.58],
       [1, 4, 0.38, 0.5],
     ]);
     const carrier = state.players.find((p) => p.team === 0 && p.slot === 3);
-    // Ball just ahead of the carrier's feet, clear of the player circle.
-    state.ball = makeBall(carrier.x + 34, carrier.y - 10);
-    state.ball.vx = 320;
-    state.ball.vy = -60;
+    carrier.mx = 1;
+    carrier.my = 0.1;
+    carrier.speed = SPEED.sprint;
+    // Ball fizzing ahead of the carrier toward the No. 10, with a long trail.
+    state.ball = makeBall(carrier.x + 90, carrier.y - 6);
+    state.ball.vx = 560;
+    state.ball.vy = -40;
     state.ball.trail = [
-      { x: carrier.x - 120, y: carrier.y + 30 },
-      { x: carrier.x - 80, y: carrier.y + 18 },
-      { x: carrier.x - 40, y: carrier.y + 6 },
-      { x: carrier.x, y: carrier.y - 2 },
+      { x: carrier.x - 30, y: carrier.y + 6 },
+      { x: carrier.x + 6, y: carrier.y + 2 },
+      { x: carrier.x + 30, y: carrier.y - 2 },
+      { x: carrier.x + 54, y: carrier.y - 4 },
+      { x: carrier.x + 72, y: carrier.y - 5 },
     ];
     state.controlled = carrier;
     carrier.stamina = 64;
@@ -493,7 +504,8 @@ export function setupShot(state, shot, crowd) {
       [1, 4, 0.4, 0.5],
     ]);
     const scorer = state.players.find((p) => p.team === 0 && p.slot === 4);
-    state.ball = makeBall(PITCH.x + PITCH.w - 12, c.y + 6);
+    // Ball bulging the net just past the goal line, inside the striped frame.
+    state.ball = makeBall(PITCH.x + PITCH.w + 20, c.y + 6);
     state.ball.trail = [
       { x: PITCH.x + PITCH.w - 260, y: c.y - 40 },
       { x: PITCH.x + PITCH.w - 180, y: c.y - 22 },
@@ -502,6 +514,7 @@ export function setupShot(state, shot, crowd) {
     ];
     state.scorer = scorer;
     state.controlled = scorer;
+    state.nextKickoff = 1; // the Reds kick off — and the Blues celebrate
     state.phase = PHASES.GOAL;
     state.phaseT = GOAL_CELEBRATION_SECONDS;
     state.message = 'GOAL! HARBOR BLUES — 2 : 1';
