@@ -7,9 +7,9 @@ export const CANVAS_H = 800;
 
 // The pitch rect, inside the stands. Goals sit on its left and right edges.
 export const PITCH = { x: 110, y: 120, w: 1060, h: 560 };
-export const GOAL = { mouth: 170, depth: 42, barHeight: 40 };
+export const GOAL = { mouth: 184, depth: 56, barHeight: 40 };
 export const PLAYER_R = 20;
-export const BALL_R = 16;
+export const BALL_R = 18;
 
 // A 2:00 match: short enough to finish in a sitting, long enough for a comeback.
 export const MATCH_SECONDS = 120;
