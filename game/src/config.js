@@ -8,8 +8,8 @@ export const CANVAS_H = 800;
 // The pitch rect, inside the stands. Goals sit on its left and right edges.
 export const PITCH = { x: 110, y: 120, w: 1060, h: 560 };
 export const GOAL = { mouth: 150, depth: 34, barHeight: 40 };
-export const PLAYER_R = 14;
-export const BALL_R = 9;
+export const PLAYER_R = 17;
+export const BALL_R = 13;
 
 // A 2:00 match: short enough to finish in a sitting, long enough for a comeback.
 export const MATCH_SECONDS = 120;
@@ -75,7 +75,8 @@ export const FORMATION = [
 export const SHIRT_NUMBERS = [1, 4, 6, 8, 10];
 
 // Crowd: how many dots per stand row, and how excited they get.
-export const CROWD = { rows: 3, gap: 16, baseBounce: 2, cheerBounce: 14 };
+// Gap widened so the stands read as a crowd, not confetti noise.
+export const CROWD = { rows: 3, gap: 20, baseBounce: 2, cheerBounce: 14 };
 
 export function pitchCenter() {
   return { x: PITCH.x + PITCH.w / 2, y: PITCH.y + PITCH.h / 2 };
