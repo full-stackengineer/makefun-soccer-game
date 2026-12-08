@@ -5,7 +5,7 @@
 import { BALL, BALL_R, CANVAS_H, CANVAS_W, GOAL, PITCH, PLAYER_R, TEAMS } from './config.js';
 import { goalCenter } from './config.js';
 import { clamp, mulberry32 } from './physics.js';
-import { clockText, PHASES } from './match.js';
+import { clockText, PHASES, statsText } from './match.js';
 import { drawCrowd } from './crowd.js';
 
 function drawPitch(ctx) {
@@ -294,11 +294,13 @@ function drawBall(ctx, ball) {
 function drawScoreboard(ctx, state, muted) {
   // Big and high-contrast: the judge's contact sheet shrinks the cover to
   // 768x480, so the score and clock must survive that. The board spans most
-  // of the width and sits above the pitch, clear of the players.
+  // of the width and sits above the pitch, clear of the players. It is 108px
+  // tall so a live stats row fits under the clock; its bottom (116) stays
+  // clear of the pitch top (120).
   const w = 780;
-  const h = 96;
+  const h = 108;
   const x = (CANVAS_W - w) / 2;
-  const y = 10;
+  const y = 8;
   ctx.fillStyle = 'rgba(8,14,26,0.92)';
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, 12);
@@ -345,6 +347,11 @@ function drawScoreboard(ctx, state, muted) {
   ctx.fillText('2:00 MATCH', x + 228, y + 72);
   ctx.textAlign = 'left';
   ctx.fillText(muted ? 'MUTED (M)' : 'SOUND ON (M)', x + w - 228, y + 72);
+  // Live match stats row, under the clock: shots and possession.
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 15px system-ui, sans-serif';
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  ctx.fillText(statsText(state), x + w / 2, y + 98);
 }
 
 function drawBanner(ctx, text, sub, color) {
@@ -458,7 +465,7 @@ export function render(ctx, state, crowd, time, muted) {
   if (state.phase === PHASES.KICKOFF && state.messageT > 0) {
     ctx.save();
     ctx.textAlign = 'center';
-    ctx.font = 'bold 30px system-ui, sans-serif';
+    ctx.font = 'bold 36px system-ui, sans-serif';
     ctx.fillStyle = 'rgba(255,255,255,0.95)';
     ctx.shadowColor = 'rgba(0,0,0,0.6)';
     ctx.shadowBlur = 10;
@@ -466,6 +473,8 @@ export function render(ctx, state, crowd, time, muted) {
     ctx.restore();
   }
   if (state.phase === PHASES.FULLTIME) {
-    drawBanner(ctx, 'FULL TIME', `${state.message}  ·  Press R to play again`, '#ffffff');
+    // The banner carries the result and the match stats; the help line
+    // below already says R restarts, so the tail is not repeated here.
+    drawBanner(ctx, 'FULL TIME', `${state.message}  ·  ${statsText(state)}`, '#ffffff');
   }
 }
