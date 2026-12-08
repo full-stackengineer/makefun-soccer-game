@@ -25,6 +25,10 @@ step, no files outside `game/`.
 
 ## What's in the game
 
+- Players are little figures with shirts, shorts, heads and running feet —
+  not dots — and the two keepers wear distinct gold and teal keeper kits.
+  A shot on goal can no longer be caught clean out of the air by a defender
+  standing in the lane: fast balls belong to the kicking team until they slow.
 - A full match: kickoff, a 2:00 clock counting down, goals, a full-time
   whistle and a restart — the match can end.
 - Passing that leads a moving teammate, pressing from the nearest Red,
