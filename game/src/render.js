@@ -4,7 +4,7 @@
 
 import { BALL, BALL_R, CANVAS_H, CANVAS_W, GOAL, PITCH, PLAYER_R, TEAMS } from './config.js';
 import { goalCenter } from './config.js';
-import { clamp } from './physics.js';
+import { clamp, mulberry32 } from './physics.js';
 import { clockText, PHASES } from './match.js';
 import { drawCrowd } from './crowd.js';
 
@@ -12,8 +12,17 @@ function drawPitch(ctx) {
   // Mowing stripes.
   const stripes = 12;
   for (let i = 0; i < stripes; i++) {
-    ctx.fillStyle = i % 2 === 0 ? '#3d9b4f' : '#358a45';
+    ctx.fillStyle = i % 2 === 0 ? '#3f9e50' : '#2f7d3e';
     ctx.fillRect(PITCH.x + (i * PITCH.w) / stripes, PITCH.y, PITCH.w / stripes + 1, PITCH.h);
+  }
+  // Grass speckle: deterministic, so every load looks the same. A flat green
+  // reads as a diagram; the speckle makes it read as grass.
+  const rng = mulberry32(20261208);
+  for (let i = 0; i < 520; i++) {
+    const x = PITCH.x + rng() * PITCH.w;
+    const y = PITCH.y + rng() * PITCH.h;
+    ctx.fillStyle = rng() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.06)';
+    ctx.fillRect(x, y, 3, 2);
   }
   // Thick white lines: they must still read when the screenshot is shrunk
   // to a contact sheet.
@@ -70,33 +79,37 @@ function drawGoal(ctx, team) {
   ctx.fillStyle = 'rgba(255,255,255,0.30)';
   ctx.fillRect(x0, top, depth, GOAL.mouth);
   ctx.strokeStyle = 'rgba(255,255,255,0.75)';
-  ctx.lineWidth = 2;
-  for (let x = x0 + 8; x < x0 + depth; x += 9) {
+  ctx.lineWidth = 1.5;
+  for (let x = x0 + 7; x < x0 + depth; x += 7) {
     ctx.beginPath();
     ctx.moveTo(x, top);
     ctx.lineTo(x, top + GOAL.mouth);
     ctx.stroke();
   }
-  for (let y = top + 9; y < top + GOAL.mouth; y += 11) {
+  for (let y = top + 8; y < top + GOAL.mouth; y += 9) {
     ctx.beginPath();
     ctx.moveTo(x0, y);
     ctx.lineTo(x0 + depth, y);
     ctx.stroke();
   }
-  // Frame: thick white posts, crossbar and a back edge.
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 8;
-  ctx.beginPath();
-  ctx.moveTo(g.x, top);
-  ctx.lineTo(g.x, top + GOAL.mouth);
-  ctx.stroke();
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  ctx.moveTo(x0, top);
-  ctx.lineTo(g.x, top);
-  ctx.moveTo(x0, top + GOAL.mouth);
-  ctx.lineTo(g.x, top + GOAL.mouth);
-  ctx.stroke();
+  // Frame: red/white striped posts and crossbars, like a real goal — the
+  // stripes make the mouth findable at a glance from across the pitch.
+  const seg = 14;
+  const stripe = (x1, y1, x2, y2) => {
+    const len = Math.hypot(x2 - x1, y2 - y1);
+    const n = Math.max(1, Math.round(len / seg));
+    for (let i = 0; i < n; i++) {
+      ctx.strokeStyle = i % 2 === 0 ? '#e33' : '#ffffff';
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.moveTo(x1 + ((x2 - x1) * i) / n, y1 + ((y2 - y1) * i) / n);
+      ctx.lineTo(x1 + ((x2 - x1) * (i + 1)) / n, y1 + ((y2 - y1) * (i + 1)) / n);
+      ctx.stroke();
+    }
+  };
+  stripe(g.x, top, g.x, top + GOAL.mouth); // post on the line
+  stripe(x0, top, g.x, top); // top crossbar
+  stripe(x0, top + GOAL.mouth, g.x, top + GOAL.mouth); // bottom crossbar
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
   ctx.arc(g.x, top, 7, 0, Math.PI * 2);
@@ -104,14 +117,32 @@ function drawGoal(ctx, team) {
   ctx.fill();
 }
 
-function drawPlayer(ctx, p, isControlled, time) {
+function drawPlayer(ctx, p, isControlled, time, state) {
   const team = TEAMS[p.team];
+  // Keepers wear a keeper kit (gold / teal) so they read as keepers, not a
+  // sixth outfielder.
+  const shirt = p.role === 'GK' ? team.gkShirt : team.shirt;
   const moving = Math.hypot(p.mx, p.my) > 0.1;
-  const bob = moving ? Math.sin(time * 14 + p.slot * 2) * 1.5 : 0;
-  // Shadow.
+  const runPhase = time * 12 + p.slot * 2.1;
+  const celebrating =
+    state && state.phase === PHASES.GOAL && state.nextKickoff !== undefined && p.team === 1 - state.nextKickoff;
+  const bob = celebrating ? Math.abs(Math.sin(time * 8 + p.slot)) * 4 : moving ? Math.abs(Math.sin(runPhase)) * 2 : 0;
+  // Facing: movement, else toward the goal this team attacks.
+  let fx = p.mx;
+  let fy = p.my;
+  if (!moving) {
+    fx = p.team === 0 ? 1 : -1;
+    fy = 0;
+  }
+  const fl = Math.hypot(fx, fy) || 1;
+  fx /= fl;
+  fy /= fl;
+  const cx = p.x;
+  const cy = p.y - bob;
+  // Shadow on the grass.
   ctx.fillStyle = 'rgba(0,0,0,0.28)';
   ctx.beginPath();
-  ctx.ellipse(p.x, p.y + PLAYER_R - 2, PLAYER_R, 5, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, p.y + 26, 17, 5, 0, 0, Math.PI * 2);
   ctx.fill();
   // Controlled-player ring, plus a YOU marker so the driven player is
   // obvious even in a shrunken screenshot.
@@ -119,57 +150,92 @@ function drawPlayer(ctx, p, isControlled, time) {
     ctx.strokeStyle = '#ffd94d';
     ctx.lineWidth = 4.5;
     ctx.beginPath();
-    ctx.arc(p.x, p.y - bob, PLAYER_R + 8, 0, Math.PI * 2);
+    ctx.arc(cx, cy - 4, 32, 0, Math.PI * 2);
     ctx.stroke();
     ctx.fillStyle = '#ffd94d';
-    ctx.font = 'bold 12px system-ui, sans-serif';
+    ctx.font = 'bold 13px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('YOU', p.x, p.y - bob - PLAYER_R - 14);
+    ctx.fillText('YOU', cx, cy - 40);
   }
-  // Body: shirt circle, shorts band, head — with a white outline so blue
-  // and red both pop off the green.
+  // Feet (socks), stepping with the run, turned toward the facing direction.
+  const step = moving ? Math.sin(runPhase) * 5 : 0;
+  for (const s of [-1, 1]) {
+    const footX = cx + fx * (18 + step * s) - fy * 8 * s;
+    const footY = cy + fy * (18 + step * s) + fx * 8 * s;
+    ctx.strokeStyle = team.socks;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(cx - fy * 6 * s, cy + 10);
+    ctx.lineTo(footX, footY);
+    ctx.stroke();
+    ctx.fillStyle = '#1a1a1a';
+    ctx.beginPath();
+    ctx.ellipse(footX, footY, 5.5, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Arms at the torso sides — raised high when celebrating a goal.
+  const armY = celebrating ? cy - 20 : cy - 2;
+  for (const s of [-1, 1]) {
+    ctx.fillStyle = shirt;
+    ctx.beginPath();
+    ctx.arc(cx + 16 * s, armY, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+  // Torso: shirt circle with a white outline so blue and red both pop off
+  // the green; shorts band across the bottom half.
+  ctx.fillStyle = shirt;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 15, 0, Math.PI * 2);
+  ctx.fill();
   ctx.fillStyle = team.shorts;
   ctx.beginPath();
-  ctx.arc(p.x, p.y - bob, PLAYER_R, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = team.shirt;
-  ctx.beginPath();
-  ctx.arc(p.x, p.y - bob, PLAYER_R - 2, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 15, 0, Math.PI);
+  ctx.closePath();
   ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,0.9)';
   ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.arc(p.x, p.y - bob, PLAYER_R - 1, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 14.5, 0, Math.PI * 2);
   ctx.stroke();
-  // Facing tick toward the ball or movement.
-  const dx = p.mx || (p.team === 0 ? 1 : -1);
-  const dy = p.my || 0;
-  const l = Math.hypot(dx, dy) || 1;
-  ctx.strokeStyle = team.trim;
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.moveTo(p.x, p.y - bob);
-  ctx.lineTo(p.x + (dx / l) * (PLAYER_R - 1), p.y - bob + (dy / l) * (PLAYER_R - 1));
-  ctx.stroke();
-  // Number, big enough to read at thumbnail size.
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 16px system-ui, sans-serif';
+  // Number, big enough to read at thumbnail size; dark on a light keeper kit.
+  ctx.fillStyle = p.role === 'GK' ? '#1a1a1a' : '#ffffff';
+  ctx.font = 'bold 15px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(String(p.num), p.x, p.y - bob - 0.5);
+  ctx.fillText(String(p.num), cx, cy - 3);
+  // Head: skin, nudged toward the facing direction, with a dark hair cap.
+  const hx = cx + fx * 3;
+  const hy = cy - 22 + fy * 3;
+  ctx.fillStyle = '#e8b88a';
+  ctx.beginPath();
+  ctx.arc(hx, hy, 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#2b2118';
+  ctx.beginPath();
+  ctx.arc(hx, hy, 8, Math.PI, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(hx, hy, 8, 0, Math.PI * 2);
+  ctx.stroke();
   // Tackle flash.
   if (p.flash > 0) {
     ctx.fillStyle = `rgba(255,255,255,${clamp(p.flash * 4, 0, 0.7)})`;
     ctx.beginPath();
-    ctx.arc(p.x, p.y - bob, PLAYER_R + 2, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 17, 0, Math.PI * 2);
     ctx.fill();
   }
   // Stamina bar under the controlled player, wider so it reads.
   if (isControlled) {
     const w = 54;
-    const x = p.x - w / 2;
-    const y = p.y + PLAYER_R + 10;
+    const x = cx - w / 2;
+    const y = p.y + 34;
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
     ctx.fillRect(x - 1, y - 1, w + 2, 8);
     ctx.fillStyle = p.stamina > 30 ? '#7ee787' : '#ffb224';
@@ -213,12 +279,12 @@ function drawBall(ctx, ball) {
   // Pentagon patches so it reads as a ball, not a dot.
   ctx.fillStyle = '#1a1a1a';
   ctx.beginPath();
-  ctx.arc(ball.x, by, 4.5, 0, Math.PI * 2);
+  ctx.arc(ball.x, by, 5.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.beginPath();
-  ctx.arc(ball.x - 7.5, by - 5, 2.6, 0, Math.PI * 2);
-  ctx.arc(ball.x + 7.5, by - 5, 2.6, 0, Math.PI * 2);
-  ctx.arc(ball.x, by + 8, 2.6, 0, Math.PI * 2);
+  ctx.arc(ball.x - 9.5, by - 6, 3.2, 0, Math.PI * 2);
+  ctx.arc(ball.x + 9.5, by - 6, 3.2, 0, Math.PI * 2);
+  ctx.arc(ball.x, by + 10, 3.2, 0, Math.PI * 2);
   ctx.fill();
 }
 
@@ -238,12 +304,27 @@ function drawScoreboard(ctx, state, muted) {
   ctx.lineWidth = 2.5;
   ctx.stroke();
   ctx.textBaseline = 'middle';
-  // Team names, large.
+  // Team names, large, each with a shirt-colour chip so the two sides are
+  // unmistakable even before reading.
   ctx.font = 'bold 27px system-ui, sans-serif';
   ctx.textAlign = 'right';
+  ctx.fillStyle = TEAMS[0].shirt;
+  ctx.beginPath();
+  ctx.roundRect(x + 14, y + 16, 26, 26, 5);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
   ctx.fillStyle = TEAMS[0].light;
   ctx.fillText(TEAMS[0].name, x + 228, y + 30);
   ctx.textAlign = 'left';
+  ctx.fillStyle = TEAMS[1].shirt;
+  ctx.beginPath();
+  ctx.roundRect(x + w - 40, y + 16, 26, 26, 5);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
   ctx.fillStyle = TEAMS[1].light;
   ctx.fillText(TEAMS[1].name, x + w - 228, y + 30);
   // Score, huge in the middle.
@@ -361,7 +442,7 @@ export function render(ctx, state, crowd, time, muted) {
 
   // Players, ball on top.
   const sorted = [...state.players].sort((a, b) => a.y - b.y);
-  for (const p of sorted) drawPlayer(ctx, p, p === state.controlled, time);
+  for (const p of sorted) drawPlayer(ctx, p, p === state.controlled, time, state);
   drawBall(ctx, state.ball);
 
   drawScoreboard(ctx, state, muted);
