@@ -5,7 +5,9 @@
 import { CANVAS_W, CANVAS_H, CROWD, PITCH } from './config.js';
 import { mulberry32 } from './physics.js';
 
-const SHIRT_COLORS = ['#e8e4d8', '#d63a2b', '#2b6fd6', '#e8b93c', '#3fae6a', '#e07840', '#8a5fc0'];
+// Mostly the two teams' colours plus white and gold: the stands should read
+// as a crowd, not rainbow confetti competing with the pitch.
+const SHIRT_COLORS = ['#e8e4d8', '#2b6fd6', '#d63a2b', '#e8b93c', '#3fae6a'];
 const CONFETTI_COLORS = ['#2b6fd6', '#d63a2b', '#e8b93c', '#ffffff', '#3fae6a'];
 
 /** Build the crowd once: fixed seats, fixed shirt colours, a random phase each. */
@@ -90,7 +92,7 @@ export function drawCrowd(ctx, crowd) {
     const bob = Math.abs(Math.sin(crowd.time * (3 + ex * 7) + s.ph)) * bounce * (0.5 + ex);
     ctx.fillStyle = s.c;
     ctx.beginPath();
-    ctx.arc(s.x, s.y - bob, 4.2, 0, Math.PI * 2);
+    ctx.arc(s.x, s.y - bob, 5.2, 0, Math.PI * 2);
     ctx.fill();
   }
 
