@@ -79,10 +79,12 @@ function placeFormation(state, kickoffTeam) {
   }
   const fw = state.players.find((p) => p.team === kickoffTeam && p.role === 'FW');
   const mf = state.players.find((p) => p.team === kickoffTeam && p.slot === 3);
-  fw.x = c.x - (kickoffTeam === 0 ? 26 : -26);
+  // Stand clear of the ball: players and ball are bigger now, so 26px apart
+  // would overlap.
+  fw.x = c.x - (kickoffTeam === 0 ? 38 : -38);
   fw.y = c.y;
-  mf.x = c.x + (kickoffTeam === 0 ? 26 : -26);
-  mf.y = c.y + 30;
+  mf.x = c.x + (kickoffTeam === 0 ? 38 : -38);
+  mf.y = c.y + 34;
   state.ball = makeBall(c.x, c.y);
   state.ball.owner = fw;
   // Control always sits on a Blue outfield player, whoever kicks off.
@@ -460,7 +462,8 @@ export function setupShot(state, shot, crowd) {
       [1, 4, 0.38, 0.5],
     ]);
     const carrier = state.players.find((p) => p.team === 0 && p.slot === 3);
-    state.ball = makeBall(carrier.x + 22, carrier.y - 6);
+    // Ball just ahead of the carrier's feet, clear of the player circle.
+    state.ball = makeBall(carrier.x + 34, carrier.y - 10);
     state.ball.vx = 320;
     state.ball.vy = -60;
     state.ball.trail = [
@@ -520,7 +523,8 @@ export function setupShot(state, shot, crowd) {
       [1, 3, 0.52, 0.44],
       [1, 4, 0.4, 0.52],
     ]);
-    state.ball = makeBall(c.x, c.y);
+    // Ball parked low-left of centre, clear of the FULL TIME banner.
+    state.ball = makeBall(c.x - 300, c.y + 150);
     state.controlled = state.players.find((p) => p.team === 0 && p.slot === 4);
     state.phase = PHASES.FULLTIME;
     state.message = fullTimeText(state);
