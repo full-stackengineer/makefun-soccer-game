@@ -35,7 +35,7 @@ export function norm(x, y) {
 
 /** A fresh ball at the centre spot, still. */
 export function makeBall(cx, cy) {
-  return { x: cx, y: cy, z: 0, vx: 0, vy: 0, vz: 0, owner: null, trail: [], noTake: [], noTakeT: 0 };
+  return { x: cx, y: cy, z: 0, vx: 0, vy: 0, vz: 0, owner: null, trail: [], noTake: [], noTakeT: 0, lastKickTeam: null };
 }
 
 /** Kick the ball toward a point: speed sets pace, rise sets how high it climbs. */
@@ -45,6 +45,9 @@ export function kick(ball, tx, ty, speed, rise, kicker = null) {
   ball.vy = d.y * speed;
   ball.vz = rise;
   ball.owner = null;
+  // Who kicked it last: a fast ball is a pass to a teammate or a shot, never
+  // a ball an opponent catches clean out of the air (see the pickup rule).
+  ball.lastKickTeam = kicker ? kicker.team : null;
   // The kicker cannot catch their own kick straight back: a short window
   // in which only someone else may take the ball.
   ball.noTake = kicker ? [kicker] : [];
@@ -61,7 +64,7 @@ export function stepBall(ball, dt) {
     // A dribbled ball rides just ahead of its owner's feet.
     const o = ball.owner;
     const d = norm(o.mx || 0, o.my || 0);
-    const ahead = 32; // clear of the carrier's feet now players/ball are bigger
+    const ahead = 38; // clear of the carrier's feet now players/ball are bigger
     ball.x = o.x + d.x * ahead;
     ball.y = o.y + d.y * ahead;
     ball.z = 0;
