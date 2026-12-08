@@ -79,12 +79,24 @@ export function launchConfetti(crowd, n = 200) {
 
 /** Draw the stands, the crowd and the confetti. */
 export function drawCrowd(ctx, crowd) {
-  // Stand slabs.
-  ctx.fillStyle = '#233047';
-  ctx.fillRect(PITCH.x - 92, PITCH.y - 96, PITCH.w + 184, 78);
-  ctx.fillRect(PITCH.x - 92, PITCH.y + PITCH.h + 18, PITCH.w + 184, 78);
-  ctx.fillRect(PITCH.x - 96, PITCH.y - 18, 78, PITCH.h + 36);
-  ctx.fillRect(PITCH.x + PITCH.w + 18, PITCH.y - 18, 78, PITCH.h + 36);
+  // Stand slabs, banded into tiers so the stands read as a stadium, not a
+  // flat dark frame.
+  const tier = (x, y, w, h, horizontal) => {
+    ctx.fillStyle = '#233047';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#1b2637';
+    if (horizontal) {
+      ctx.fillRect(x, y + h / 3, w, 2);
+      ctx.fillRect(x, y + (2 * h) / 3, w, 2);
+    } else {
+      ctx.fillRect(x + w / 3, y, 2, h);
+      ctx.fillRect(x + (2 * w) / 3, y, 2, h);
+    }
+  };
+  tier(PITCH.x - 92, PITCH.y - 96, PITCH.w + 184, 78, true);
+  tier(PITCH.x - 92, PITCH.y + PITCH.h + 18, PITCH.w + 184, 78, true);
+  tier(PITCH.x - 96, PITCH.y - 18, 78, PITCH.h + 36, false);
+  tier(PITCH.x + PITCH.w + 18, PITCH.y - 18, 78, PITCH.h + 36, false);
 
   const ex = crowd.excitement;
   const bounce = CROWD.baseBounce + (CROWD.cheerBounce - CROWD.baseBounce) * ex;
@@ -92,7 +104,7 @@ export function drawCrowd(ctx, crowd) {
     const bob = Math.abs(Math.sin(crowd.time * (3 + ex * 7) + s.ph)) * bounce * (0.5 + ex);
     ctx.fillStyle = s.c;
     ctx.beginPath();
-    ctx.arc(s.x, s.y - bob, 5.2, 0, Math.PI * 2);
+    ctx.arc(s.x, s.y - bob, 6, 0, Math.PI * 2);
     ctx.fill();
   }
 
