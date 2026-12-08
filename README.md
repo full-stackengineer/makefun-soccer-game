@@ -32,7 +32,9 @@ step, no files outside `game/`.
   A shot on goal can no longer be caught clean out of the air by a defender
   standing in the lane: fast balls belong to the kicking team until they slow.
 - A full match: kickoff, a 2:00 clock counting down, goals, a full-time
-  whistle and a restart — the match can end.
+  whistle and a restart — the match can end. Live match stats run under
+  the scoreboard all game (shots and possession) and are repeated on the
+  full-time banner, so the story of the match is visible at a glance.
 - Passing that leads a moving teammate, pressing from the nearest Red,
   tackling that pops the ball loose, and shooting with height: a rising shot
   can clear the bar, a low one can beat the keeper.
